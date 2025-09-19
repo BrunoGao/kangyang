@@ -389,4 +389,214 @@ public class EdgeManagementService {
         // 暂时返回空配置
         return Map.of();
     }
+    
+    // ===== 视频测试代理方法 =====
+    
+    /**
+     * 获取可用的边缘控制器URL
+     */
+    private String getAvailableEdgeControllerUrl() {
+        // 优先使用edge-controller-1，如果不在线则使用edge-controller-2
+        String controller1Url = getEdgeControllerUrl("edge_controller_1");
+        String controller2Url = getEdgeControllerUrl("edge_controller_2");
+        
+        Map<String, Object> controller1 = edgeControllers.get("edge_controller_1");
+        if (controller1 != null) {
+            LocalDateTime lastHeartbeat = (LocalDateTime) controller1.get("last_heartbeat_time");
+            boolean isOnline = lastHeartbeat != null && 
+                              lastHeartbeat.isAfter(LocalDateTime.now().minusMinutes(2));
+            if (isOnline) {
+                return controller1Url;
+            }
+        }
+        
+        Map<String, Object> controller2 = edgeControllers.get("edge_controller_2");
+        if (controller2 != null) {
+            LocalDateTime lastHeartbeat = (LocalDateTime) controller2.get("last_heartbeat_time");
+            boolean isOnline = lastHeartbeat != null && 
+                              lastHeartbeat.isAfter(LocalDateTime.now().minusMinutes(2));
+            if (isOnline) {
+                return controller2Url;
+            }
+        }
+        
+        // 如果都不在线，默认返回controller1的URL
+        return controller1Url;
+    }
+    
+    /**
+     * 获取边缘控制器URL
+     */
+    private String getEdgeControllerUrl(String controllerId) {
+        // 从Docker配置中获取边缘控制器的URL
+        if ("edge_controller_1".equals(controllerId)) {
+            return "http://edge-controller-1:8084";  // 内部Docker网络访问
+        } else if ("edge_controller_2".equals(controllerId)) {
+            return "http://edge-controller-2:8084";  // 内部Docker网络访问
+        }
+        // 默认返回第一个控制器
+        return "http://edge-controller-1:8084";
+    }
+    
+    /**
+     * 代理边缘控制器健康检查
+     */
+    public Map<String, Object> proxyHealthCheck() {
+        try {
+            String edgeUrl = getAvailableEdgeControllerUrl();
+            log.info("代理健康检查到边缘控制器: {}", edgeUrl);
+            
+            ResponseEntity<Map> response = restTemplate.getForEntity(
+                edgeUrl + "/api/health", 
+                Map.class
+            );
+            
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = response.getBody();
+            log.info("边缘控制器健康检查响应: {}", result);
+            
+            return result != null ? result : Map.of("status", "healthy", "message", "代理响应成功");
+            
+        } catch (Exception e) {
+            log.error("代理健康检查失败", e);
+            throw new RuntimeException("健康检查失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 代理视频测试 - 跌倒检测
+     */
+    public Map<String, Object> proxyVideoTestFalldown() {
+        try {
+            String edgeUrl = getAvailableEdgeControllerUrl();
+            log.info("代理跌倒检测测试到边缘控制器: {}", edgeUrl);
+            
+            ResponseEntity<Map> response = restTemplate.getForEntity(
+                edgeUrl + "/api/video/test-falldown", 
+                Map.class
+            );
+            
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = response.getBody();
+            log.info("跌倒检测测试响应: {}", result);
+            
+            return result != null ? result : Map.of("success", false, "message", "代理响应为空");
+            
+        } catch (Exception e) {
+            log.error("代理跌倒检测测试失败", e);
+            throw new RuntimeException("跌倒检测测试失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 代理视频上传测试
+     */
+    public Map<String, Object> proxyVideoUpload(Map<String, Object> videoData) {
+        try {
+            String edgeUrl = getAvailableEdgeControllerUrl();
+            log.info("代理视频上传到边缘控制器: {}", edgeUrl);
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(videoData, headers);
+            
+            ResponseEntity<Map> response = restTemplate.postForEntity(
+                edgeUrl + "/api/video/upload", 
+                entity,
+                Map.class
+            );
+            
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = response.getBody();
+            log.info("视频上传响应: {}", result);
+            
+            return result != null ? result : Map.of("success", false, "message", "代理响应为空");
+            
+        } catch (Exception e) {
+            log.error("代理视频上传失败", e);
+            throw new RuntimeException("视频上传失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 代理获取任务状态
+     */
+    public Map<String, Object> proxyTaskStatus(String taskId) {
+        try {
+            String edgeUrl = getAvailableEdgeControllerUrl();
+            log.info("代理获取任务状态到边缘控制器: {}, taskId: {}", edgeUrl, taskId);
+            
+            ResponseEntity<Map> response = restTemplate.getForEntity(
+                edgeUrl + "/api/video/status/" + taskId, 
+                Map.class
+            );
+            
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = response.getBody();
+            log.debug("任务状态响应: {}", result);
+            
+            return result != null ? result : Map.of("success", false, "message", "代理响应为空");
+            
+        } catch (Exception e) {
+            log.error("代理获取任务状态失败", e);
+            throw new RuntimeException("获取任务状态失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 代理获取测试结果
+     */
+    public Map<String, Object> proxyTaskResult(String taskId) {
+        try {
+            String edgeUrl = getAvailableEdgeControllerUrl();
+            log.info("代理获取测试结果到边缘控制器: {}, taskId: {}", edgeUrl, taskId);
+            
+            ResponseEntity<Map> response = restTemplate.getForEntity(
+                edgeUrl + "/api/video/result/" + taskId, 
+                Map.class
+            );
+            
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = response.getBody();
+            log.info("测试结果响应: {}", result);
+            
+            return result != null ? result : Map.of("success", false, "message", "代理响应为空");
+            
+        } catch (Exception e) {
+            log.error("代理获取测试结果失败", e);
+            throw new RuntimeException("获取测试结果失败: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * 代理摄像头测试
+     */
+    public Map<String, Object> proxyCameraTest(Map<String, Object> cameraData) {
+        try {
+            String edgeUrl = getAvailableEdgeControllerUrl();
+            log.info("代理摄像头测试到边缘控制器: {}", edgeUrl);
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(cameraData, headers);
+            
+            ResponseEntity<Map> response = restTemplate.postForEntity(
+                edgeUrl + "/api/cameras/test", 
+                entity,
+                Map.class
+            );
+            
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = response.getBody();
+            log.info("摄像头测试响应: {}", result);
+            
+            return result != null ? result : Map.of("success", false, "message", "代理响应为空");
+            
+        } catch (Exception e) {
+            log.error("代理摄像头测试失败", e);
+            throw new RuntimeException("摄像头测试失败: " + e.getMessage());
+        }
+    }
 }

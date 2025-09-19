@@ -17,4 +17,4 @@
 
 //! moment-timezone.js
 
-//! version : 0.5.38
+//! version : 0.5.47

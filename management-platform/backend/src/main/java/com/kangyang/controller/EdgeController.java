@@ -200,4 +200,102 @@ public class EdgeController {
             return ResponseEntity.badRequest().build();
         }
     }
+    
+    // ===== 视频测试代理接口 =====
+    
+    /**
+     * 代理边缘控制器健康检查
+     */
+    @GetMapping("/proxy/health")
+    public ResponseEntity<Map<String, Object>> proxyHealthCheck() {
+        try {
+            Map<String, Object> result = edgeManagementService.proxyHealthCheck();
+            return ResponseEntity.ok(result);
+            
+        } catch (Exception e) {
+            log.error("代理健康检查失败", e);
+            return ResponseEntity.badRequest()
+                .body(Map.of("error", "健康检查失败", "message", e.getMessage()));
+        }
+    }
+    
+    /**
+     * 代理视频测试 - 跌倒检测
+     */
+    @GetMapping("/proxy/video/test-falldown")
+    public ResponseEntity<Map<String, Object>> proxyVideoTestFalldown() {
+        try {
+            Map<String, Object> result = edgeManagementService.proxyVideoTestFalldown();
+            return ResponseEntity.ok(result);
+            
+        } catch (Exception e) {
+            log.error("代理跌倒检测测试失败", e);
+            return ResponseEntity.badRequest()
+                .body(Map.of("error", "跌倒检测测试失败", "message", e.getMessage()));
+        }
+    }
+    
+    /**
+     * 代理视频上传测试
+     */
+    @PostMapping("/proxy/video/upload")
+    public ResponseEntity<Map<String, Object>> proxyVideoUpload(@RequestBody Map<String, Object> videoData) {
+        try {
+            Map<String, Object> result = edgeManagementService.proxyVideoUpload(videoData);
+            return ResponseEntity.ok(result);
+            
+        } catch (Exception e) {
+            log.error("代理视频上传失败", e);
+            return ResponseEntity.badRequest()
+                .body(Map.of("error", "视频上传失败", "message", e.getMessage()));
+        }
+    }
+    
+    /**
+     * 代理获取任务状态
+     */
+    @GetMapping("/proxy/video/status/{taskId}")
+    public ResponseEntity<Map<String, Object>> proxyTaskStatus(@PathVariable String taskId) {
+        try {
+            Map<String, Object> result = edgeManagementService.proxyTaskStatus(taskId);
+            return ResponseEntity.ok(result);
+            
+        } catch (Exception e) {
+            log.error("代理获取任务状态失败", e);
+            return ResponseEntity.badRequest()
+                .body(Map.of("error", "获取任务状态失败", "message", e.getMessage()));
+        }
+    }
+    
+    /**
+     * 代理获取测试结果
+     */
+    @GetMapping("/proxy/video/result/{taskId}")
+    public ResponseEntity<Map<String, Object>> proxyTaskResult(@PathVariable String taskId) {
+        try {
+            Map<String, Object> result = edgeManagementService.proxyTaskResult(taskId);
+            return ResponseEntity.ok(result);
+            
+        } catch (Exception e) {
+            log.error("代理获取测试结果失败", e);
+            return ResponseEntity.badRequest()
+                .body(Map.of("error", "获取测试结果失败", "message", e.getMessage()));
+        }
+    }
+    
+    /**
+     * 代理摄像头测试
+     */
+    @PostMapping("/proxy/cameras/test")
+    public ResponseEntity<Map<String, Object>> proxyCameraTest(@RequestBody Map<String, Object> cameraData) {
+        try {
+            Map<String, Object> result = edgeManagementService.proxyCameraTest(cameraData);
+            return ResponseEntity.ok(result);
+            
+        } catch (Exception e) {
+            log.error("代理摄像头测试失败", e);
+            return ResponseEntity.badRequest()
+                .body(Map.of("error", "摄像头测试失败", "message", e.getMessage()));
+        }
+    }
 }

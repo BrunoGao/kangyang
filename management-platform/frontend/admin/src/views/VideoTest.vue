@@ -12,26 +12,29 @@
       <!-- 边缘服务连接状态 -->
       <div class="edge-service-status" :class="edgeServiceStatus.connected ? 'connected' : 'disconnected'">
         <div class="status-indicator"></div>
-        <span>边缘服务: {{ edgeServiceStatus.message }}</span>
+        <span>AI检测服务: {{ edgeServiceStatus.message }}</span>
       </div>
     </div>
 
     <div class="test-content">
-      <!-- 边缘服务配置区域 -->
+      <!-- AI检测服务状态区域 -->
       <div class="edge-config-section">
-        <h2>🔧 边缘服务配置</h2>
+        <h2>🔧 AI检测服务状态</h2>
         <div class="config-row">
-          <label>边缘服务地址:</label>
-          <input 
-            v-model="edgeServiceConfig.url" 
-            type="text" 
-            :placeholder="getDefaultEdgeServiceUrl()"
-            @blur="checkEdgeServiceConnection"
-            class="edge-url-input"
-          />
+          <label>服务状态:</label>
+          <div class="service-status-display">
+            <span class="status-text" :class="edgeServiceStatus.connected ? 'connected' : 'disconnected'">
+              {{ edgeServiceStatus.connected ? '✅ 已连接' : '❌ 未连接' }}
+            </span>
+            <span class="service-info">{{ edgeServiceStatus.message }}</span>
+          </div>
           <button @click="checkEdgeServiceConnection" class="btn btn-primary btn-small">
-            🔄 测试连接
+            🔄 刷新状态
           </button>
+        </div>
+        <div class="config-row">
+          <label>代理模式:</label>
+          <span class="proxy-info">通过管理平台后端统一代理访问边缘AI服务</span>
         </div>
       </div>
 
@@ -331,18 +334,22 @@ export default {
     const duration = ref(0)
     const playbackRate = ref('1')
     
-    // 边缘服务配置 - 自动检测服务器地址
-    const getDefaultEdgeServiceUrl = () => {
+    // 管理平台后端地址配置
+    const getManagementBackendUrl = () => {
       const hostname = window.location.hostname
-      // 如果是远程访问，使用当前主机的IP
-      if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-        return `http://${hostname}:8084`
+      const port = window.location.port
+      
+      // 如果是开发环境（3000端口），后端通常在8080
+      if (port === '3000') {
+        return `http://${hostname}:8080`
       }
-      return 'http://localhost:8084'
+      
+      // 生产环境，前端和后端在同一服务器
+      return `http://${hostname}:8080`
     }
     
     const edgeServiceConfig = ref({
-      url: getDefaultEdgeServiceUrl(),
+      url: getManagementBackendUrl() + '/api/edge/proxy',
       connected: false,
       lastChecked: null
     })
@@ -441,7 +448,7 @@ export default {
         const controller = new AbortController()
         const timeoutId = setTimeout(() => controller.abort(), 10000) // 10秒超时
         
-        const response = await fetch(`${edgeServiceConfig.value.url}/api/health`, {
+        const response = await fetch(`${edgeServiceConfig.value.url}/health`, {
           signal: controller.signal,
           method: 'GET',
           headers: {
@@ -508,7 +515,7 @@ export default {
     const loadDefaultVideo = async (filename) => {
       if (!edgeServiceConfig.value.connected) {
         ElMessage({
-          message: '请先连接到边缘服务',
+          message: '请先连接到AI检测服务',
           type: 'error',
           duration: 3000,
           showClose: true
@@ -600,7 +607,7 @@ export default {
     const startTest = async () => {
       if (!edgeServiceConfig.value.connected) {
         ElMessage({
-          message: '请先连接到边缘服务',
+          message: '请先连接到AI检测服务',
           type: 'error',
           duration: 3000,
           showClose: true
@@ -692,27 +699,32 @@ export default {
         if (testMode.value === 'preset') {
           // 使用预设测试视频（跌倒检测）
           if (currentFile.value?.name === 'falldown.mp4') {
-            response = await fetch(`${edgeServiceConfig.value.url}/api/video/test-falldown`)
+            response = await fetch(`${edgeServiceConfig.value.url}/video/test-falldown`)
             result = await response.json()
           } else {
             // 其他预设视频的处理逻辑可以在这里添加
             throw new Error('暂不支持该预设视频的检测')
           }
         } else if (testMode.value === 'video' && currentFile.value) {
-          // 上传视频文件进行检测
-          const formData = new FormData()
-          formData.append('video_file', currentFile.value)
-          formData.append('algorithms', JSON.stringify(enabledAlgorithms))
-          formData.append('config', JSON.stringify({
-            confidence_threshold: config.value.fallThreshold,
-            skip_frames: 2,
-            resize_width: 640,
-            resize_height: 480
-          }))
+          // 上传视频文件进行检测（通过管理后端代理）
+          const videoData = {
+            algorithms: enabledAlgorithms,
+            config: {
+              confidence_threshold: config.value.fallThreshold,
+              skip_frames: 2,
+              resize_width: 640,
+              resize_height: 480
+            },
+            video_name: currentFile.value.name,
+            video_size: currentFile.value.size
+          }
           
-          response = await fetch(`${edgeServiceConfig.value.url}/api/video/upload`, {
+          response = await fetch(`${edgeServiceConfig.value.url}/video/upload`, {
             method: 'POST',
-            body: formData
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(videoData)
           })
           result = await response.json()
         } else {
@@ -751,7 +763,7 @@ export default {
       
       const pollInterval = setInterval(async () => {
         try {
-          const response = await fetch(`${edgeServiceConfig.value.url}/api/video/status/${taskId}`)
+          const response = await fetch(`${edgeServiceConfig.value.url}/video/status/${taskId}`)
           const data = await response.json()
           
           if (data.success) {
@@ -776,7 +788,7 @@ export default {
     // 获取测试结果
     const getTestResults = async (taskId) => {
       try {
-        const response = await fetch(`${edgeServiceConfig.value.url}/api/video/result/${taskId}`)
+        const response = await fetch(`${edgeServiceConfig.value.url}/video/result/${taskId}`)
         const data = await response.json()
         
         if (data.success && data.result) {
@@ -858,8 +870,8 @@ export default {
           cameraData.device_index = parseInt(cameraConfig.value.deviceIndex)
         }
         
-        // 调用边缘服务的摄像头测试接口
-        const response = await fetch(`${edgeServiceConfig.value.url}/api/cameras/test`, {
+        // 调用管理后端代理的摄像头测试接口
+        const response = await fetch(`${edgeServiceConfig.value.url}/cameras/test`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
@@ -1022,7 +1034,7 @@ export default {
       showDetections,
       currentDetections,
       currentTaskId,
-      getDefaultEdgeServiceUrl,
+      getManagementBackendUrl,
       selectFile,
       handleFileSelect,
       handleDrop,
@@ -1151,18 +1163,39 @@ export default {
   min-width: 120px;
 }
 
-.edge-url-input {
+.service-status-display {
   flex: 1;
-  padding: 10px 15px;
-  border: 1px solid #ddd;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 8px 12px;
+  background: #f8f9fa;
   border-radius: 8px;
+  border: 1px solid #e9ecef;
+}
+
+.status-text {
+  font-weight: 600;
   font-size: 14px;
 }
 
-.edge-url-input:focus {
-  outline: none;
-  border-color: #2196F3;
-  box-shadow: 0 0 5px rgba(33, 150, 243, 0.3);
+.status-text.connected {
+  color: #28a745;
+}
+
+.status-text.disconnected {
+  color: #dc3545;
+}
+
+.service-info {
+  color: #666;
+  font-size: 13px;
+}
+
+.proxy-info {
+  color: #666;
+  font-style: italic;
+  font-size: 14px;
 }
 
 .btn-small {

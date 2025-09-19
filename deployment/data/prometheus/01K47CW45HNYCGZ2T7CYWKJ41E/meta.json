@@ -1,0 +1,17 @@
+{
+	"ulid": "01K47CW45HNYCGZ2T7CYWKJ41E",
+	"minTime": 1756879204000,
+	"maxTime": 1756886400000,
+	"stats": {
+		"numSamples": 255600,
+		"numSeries": 540,
+		"numChunks": 2130
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01K47CW45HNYCGZ2T7CYWKJ41E"
+		]
+	},
+	"version": 1
+}
